@@ -15,6 +15,11 @@
 #include "strclass.h"
 #include "LR2_customir.h"
 
+/// XXX: format, this is just to avoid merge conflicts for now
+#include <memory>
+#include <chrono>
+#include <cstddef>
+
 #ifdef _WIN32
 #include <winsock2.h>
 #include <Windows.h>
@@ -580,8 +585,9 @@ struct CONFIG_SYSTEM {
 	int windowsize_x{};
 	int windowsize_y{};
 	int resolution{};   // 0=SD 640x480, 1=HD 1280x720, 2=FHD 1920x1080
-	unsigned int coreCount = 0;
+	unsigned int coreCount{};
 	bool fullscreenfitstretch{};
+	bool use_ffmpeg{};
 	int oldConfigScreenMode{}; // We use our own \ref screenmode now
 };
 
@@ -1454,6 +1460,24 @@ struct GRAPHDATAB {
 	int cursor;
 };
 
+namespace FfmpegPlayer
+{
+class BufferedVideoDecoder;
+}
+
+struct FfmpegDecoderWrapped
+{
+	std::unique_ptr<FfmpegPlayer::BufferedVideoDecoder> decoder;
+	std::chrono::steady_clock::time_point start;
+	double freq;
+	bool stop; // error or eof. anyway, don't call me anymore.
+	auto get_pos()
+	{
+		return std::chrono::duration_cast<std::chrono::milliseconds>(
+			std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start) * freq);
+	}
+};
+
 struct gameplay {
 	int keymode;
 	int extramode_level;
@@ -1468,6 +1492,8 @@ struct gameplay {
 	CSTR keysound_filename[SLOTS];
 	CSTR BMP_filename[SLOTS];
 	struct SOUNDDATA muon;
+	std::unordered_map<std::size_t, FfmpegDecoderWrapped> bgaFfmpegDecoders;
+	std::vector<std::uint8_t> bgaFfmpegBuf;
 	int bgaHandle[SLOTS];
 	int bgaLayer1;
 	int bgaLayer2;
@@ -1479,7 +1505,6 @@ struct gameplay {
 	int layer2ChangeTime;
 	int courseLayer1ChangeTime[10];
 	int courseLayer2ChangeTime[10];
-	char isBgaPlaying;
 	int lastMissTime;
 	int misslayerTime[PLAYER_MAX]; 
 	int lastMeasure;
@@ -1775,6 +1800,11 @@ struct CHARTCONVERTER {
 	bool flagSplitScratch;
 	bool flagSplitUnknown;
 	bool flagSplit;
+};
+
+// Video file candidates are tried in this order
+inline constexpr std::string_view MOVIE_EXTENSIONS[] = {
+	".mp4", ".webm", ".m4v", ".mov", ".mkv", ".ogv", ".wmv", ".avi", ".mpeg", ".mpg",
 };
 
 #ifdef _MSC_VER
