@@ -8,6 +8,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -38,6 +39,8 @@ public:
 	[[nodiscard]] std::optional<openlr2::IRRankResult> RestoreCachedRank(const char* songmd5);
 	// \retval nullopt - Fail
 	[[nodiscard]] std::future<std::optional<IRRankResult>>& GetResult() { return mResultIrFuture; };
+	// Get the result with \ref GetResult
+	void BeginGetRanking(std::string songHash);
 	// Get the result with \ref GetResult
 	void BeginResultIr(game& game, sqlite3* sql, int player, std::string ghost);
 	void Initialize(const std::filesystem::path& directory, std::string activeProvider);
